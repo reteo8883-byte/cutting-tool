@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>Cutting Tool Control – เบิก/รับ Cutting Tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6e4f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cutting Tool">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#14202b;--mut:#5d6b78;--pri:#0b6e4f;--prx:#fff;--bd:#d9e0e6;--out:#b4410b;--in:#0b6e4f;--warn:#a15c00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171d;--card:#1a242d;--tx:#e8eef3;--mut:#9aa9b6;--pri:#3fbf93;--prx:#06251a;--bd:#2c3a46;--out:#ff9a5c;--in:#3fbf93;--warn:#f2b45a}}
+:root[data-theme="dark"]{--bg:#10171d;--card:#1a242d;--tx:#e8eef3;--mut:#9aa9b6;--pri:#3fbf93;--prx:#06251a;--bd:#2c3a46;--out:#ff9a5c;--in:#3fbf93;--warn:#f2b45a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 Sarabun,"Noto Sans Thai",system-ui,sans-serif;padding-bottom:84px}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;z-index:5}
+header h1{font-size:17px;margin:0}header small{color:var(--mut)}
+main{max-width:560px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
+nav button{flex:1;padding:12px 2px;background:none;border:0;color:var(--mut);font:600 13px inherit;font-family:inherit;position:relative}
+.nb{position:absolute;top:4px;right:6px;min-width:18px;padding:0 5px;border-radius:99px;background:var(--out);color:var(--prx);font-size:11px;line-height:18px}
+#alertBar{display:block;border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--card));border-radius:12px;padding:10px 14px;margin-bottom:12px;cursor:pointer;font-size:15px}
+nav button.on{color:var(--pri);box-shadow:inset 0 3px 0 var(--pri)}
+button.p,button.s{font:600 16px Sarabun,sans-serif;border-radius:10px;padding:12px 16px;border:1px solid var(--pri);width:100%}
+button.p{background:var(--pri);color:var(--prx)}button.s{background:none;color:var(--pri);margin-top:8px}
+button:disabled{opacity:.45}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px Sarabun,sans-serif;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:12px;border-radius:10px;border:2px solid var(--bd);background:none;color:var(--tx);font:600 16px Sarabun,sans-serif}
+.seg button.in.on{border-color:var(--in);color:var(--in)}.seg button.out.on{border-color:var(--out);color:var(--out)}.seg button.adj.on{border-color:var(--warn);color:var(--warn)}.seg button{font-size:15px!important;padding:12px 6px!important}
+video{width:100%;border-radius:10px;background:#000;max-height:320px;object-fit:cover}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mut)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--bd)}
+.in-c{color:var(--in);font-weight:700}.out-c{color:var(--out);font-weight:700}.mut{color:var(--mut);font-size:14px}.warn{color:var(--warn)}
+.big{font-size:20px;font-weight:700}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+</style></head><body>
+<header style="display:flex;justify-content:space-between;align-items:center"><div><h1>🔧 Cutting Tool Control</h1><small id="sync">กำลังเชื่อมต่อ…</small></div><span><button id="lockBtn" hidden style="font-size:14px;background:none;border:1px solid var(--bd);border-radius:99px;padding:4px 10px;color:var(--tx);margin-right:6px">🔒</button><button id="cfgBtn" style="font-size:20px;background:none;border:0;color:var(--tx)">⚙</button></span></header>
+<main>
+<div id="alertBar" hidden></div>
+<section id="v-scan">
+ <div class="card"><div id="camBox" hidden><video id="vid" playsinline muted></video><button class="s" id="stopCam">ปิดกล้อง</button></div>
+ <button class="p" id="startCam">📷 สแกน QR Code</button>
+ <label class="mut" style="margin-top:12px">📸 ถ่ายรูป QR ด้วยกล้องมือถือ (ใช้ได้ทุกกรณี)</label>
+ <input type="file" id="qrFile" accept="image/*" capture="environment">
+ <label>หรือค้นหาเอง (รหัส / ชื่อ / รุ่น)</label><input id="q" placeholder="เช่น 020201-000104 หรือ BALL NOST" list="itemList" autocomplete="off"><datalist id="itemList"></datalist>
+ <div id="pick"></div><div id="scanMsg" class="mut"></div></div>
+ <div class="mut" style="text-align:center;margin:10px 0 4px;font-size:12px">v<span id="ver"></span> · แตะแถบสถานะด้านบนเพื่อตรวจสอบการเชื่อมต่อ</div><div id="cart"></div><div id="form"></div><datalist id="nl"></datalist>
+</section>
+<section id="v-add" hidden><div class="card"><div class="big">➕ เพิ่ม Tool ใหม่</div><div class="mut">บันทึกลงชีต “Cutting Tool” และสร้าง QR รอพิมพ์ใน Google Sheet พร้อมรหัสใต้ QR</div>
+<label>รหัส Tool (12 หลัก เช่น 020201-000104)</label><input id="a_code" inputmode="numeric" maxlength="13" placeholder="000000-000000" autocomplete="off">
+<label>ชื่อ Tool</label><input id="a_name">
+<div class="g2"><div><label>รุ่น (MODEL)</label><input id="a_model"></div><div><label>ขนาด (SIZE)</label><input id="a_size"></div></div>
+<label>ประเภท</label><select id="a_type"><option>End mill / Ball / Bull</option><option>Drill</option><option>Hand tap</option><option>Insert</option></select>
+<div class="g3"><div><label>ชั้น</label><input id="a_rack"></div><div><label>ช่อง</label><input id="a_lock"></div><div><label>แถว</label><input id="a_row"></div></div>
+<div class="g3"><div><label>Min</label><input id="a_min" type="number" inputmode="numeric" min="0"></div><div><label>Max</label><input id="a_max" type="number" inputmode="numeric" min="0"></div><div><label>ยอดตั้งต้น</label><input id="a_open" type="number" inputmode="numeric" min="0"></div></div>
+<label>Supplier</label><input id="a_sup">
+<label>หมายเหตุ</label><input id="a_note"><div id="a_err" class="warn" style="margin:8px 0"></div>
+<button class="p" id="a_save">บันทึกและสร้าง QR</button></div><div id="a_done"></div></section>
+<section id="v-order" hidden><div id="ordForm"></div><div class="card"><input id="oq" placeholder="ค้นหา Tool เพื่อสร้างใบสั่งซื้อ (รหัส / ชื่อ / รุ่น)" list="itemList" autocomplete="off"><div id="opick"></div></div><div id="ordList"></div></section>
+<section id="v-stock" hidden><div class="card"><input id="sq" placeholder="ค้นหาสต็อก…"><select id="sg" style="margin-top:8px"></select></div><div id="stockList"></div></section>
+<section id="v-log" hidden><div class="card"><input id="lq" placeholder="ค้นหาประวัติ…"><button class="s" id="exp">⬇ ส่งออก CSV</button></div><div id="logList"></div></section>
+</main>
+<nav><button data-v="scan" class="on">📷 สแกน</button><button data-v="order">🛒 สั่งซื้อ<span class="nb" id="nb" hidden></span></button><button data-v="stock">📦 สต็อก</button><button data-v="log">📋 ประวัติ</button><button data-v="add">➕ เพิ่ม</button></nav>
+<script>window.QRSTATE='loading';(function(){var u=['jsQR.min.js','https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js','https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'],i=0;function n(){if(window.jsQR){QRSTATE='ok';return}if(i>=u.length){QRSTATE='fail';return}var e=document.createElement('script');e.src=u[i++];e.onload=function(){if(window.jsQR)QRSTATE='ok';else n()};e.onerror=n;document.head.appendChild(e)}n()})()</script>
+<script>
+const APP_VER='2026.12.11-2';
+const CFG={url:'https://script.google.com/macros/s/AKfycbwsWSYCeYtQoMp2n4r-Noa6fJiDtqym0RtIGn7zsH0XF5F9KxZLEaqx7Fqfdu8ELPAE/exec',key:'tool-ctl-2026'}; // ใส่ URL ของ Apps Script (…/exec) ที่นี่ หรือกด ⚙ ในแอป · KEY ต้องตรงกับ const KEY ใน Code.gs
+const TYPES=['End mill / Ball / Bull','Drill','Hand tap','Insert'];
+const META={req:["APIWAT","CHALERMSAK","CHESTTAPONG","KABUAN","KONGSAK","MANEERAT","MONTREE.K","NATTHAPOL","NIKON","PRAMUAL","PURIPAT","SARAWUT","SITTHICHAI","SUPAT","SUTHAT","THEERASAK.H","THEERASAK.S","MONTREE.P","WEERAYUT","SAIFON","SONGAMNAJ","SURIYA"]};
+const PAYERS=["SAIFON","PURIPAT","MANEERAT","KABUAN","DARARAT"];
+const SECTIONS=["REPAIR-1","REPAIR-2","PM","M/C","EDM","T3","DCC","MO","MC"];
+const TOOLS=[];
+const CODE_RE=/^\d{6}-\d{6}$/;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmt=n=>Math.round(n*1000)/1000;
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const newId=(n)=>'t'+(Date.now()+(n||0)).toString(36)+Math.random().toString(36).slice(2,6);
+let TX=[],cur=null,dir='out',store=null,stream=null,raf=0,CART=[];
+const HDR={date:'',requester:'',payer:'',section:'',note:''};
+// ---------- สิทธิ์ (PIN) ----------
+let PERM_ON=false,ROLES_ON=false,ME=null;try{ME=JSON.parse(sessionStorage.getItem('ct_me')||'null');if(ME&&Date.now()-ME.at>30*60e3)ME=null}catch(e){ME=null}
+const roleGate=p=>p==='out'||p==='in';   // เบิก/รับเข้า ถูกล็อกเมื่อชีต “ผู้ใช้งาน” เป็นแบบกำหนดบทบาท
+const needLock=p=>PERM_ON&&(!roleGate(p)||ROLES_ON)&&!(ME&&ME.perms&&ME.perms[p]);
+function updateLocks(){const b=document.querySelector('nav button[data-v="add"]');if(b)b.textContent='➕ เพิ่ม'+(needLock('tool')?' 🔒':'');const l=$('#lockBtn');if(l){l.hidden=!PERM_ON;l.textContent=ME?'🔓 '+ME.name+(ME.role?' · '+ME.role:''):'🔒'}}
+function askPin(label){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';d.innerHTML=`<div class="card" style="width:100%;max-width:340px;margin:0"><div class="big">🔒 ต้องใช้สิทธิ์</div><div class="mut">ใส่รหัส PIN ของผู้มีสิทธิ์${label?' ('+esc(label)+')':''}</div><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="margin:10px 0;font-size:22px;text-align:center;letter-spacing:6px"><button class="p" id="pinOk">ยืนยัน</button><button class="s" id="pinNo">ยกเลิก</button></div>`;document.body.appendChild(d);const i=d.querySelector('#pinIn');i.focus();const done=v=>{d.remove();res(v)};d.querySelector('#pinOk').onclick=()=>done(i.value.trim());d.querySelector('#pinNo').onclick=()=>done(null);i.onkeydown=e=>{if(e.key==='Enter')done(i.value.trim())}})}
+async function needPerm(p){if(!PERM_ON||(roleGate(p)&&!ROLES_ON))return true;const L={out:'เบิกออก',in:'รับเข้า',adj:'ปรับยอด',tool:'เพิ่ม/แก้ไข Tool',del:'ลบรายการ',order:'สร้าง/แก้ไขใบสั่งซื้อ'};
+ if(ME&&ME.perms&&ME.perms[p]&&Date.now()-ME.at<30*60e3){ME.at=Date.now();return true}
+ const pin=await askPin(L[p]);if(!pin)return false;
+ try{const j=await api({action:'auth',pin});ME={name:j.name,role:j.role||'',perms:j.perms,pin,at:Date.now()};try{sessionStorage.setItem('ct_me',JSON.stringify(ME))}catch(x){}updateLocks();
+  if(!ME.perms[p]){alert('บัญชี “'+j.name+'”'+(j.role?' ('+j.role+')':'')+' ไม่มีสิทธิ์'+L[p]);return false}pull();return true}catch(e){alert(e.message);return false}}
+// ---------- สต็อก ----------
+let SM=null;
+function stockMap(){if(SM)return SM;SM={};TOOLS.forEach(t=>SM[t.code]=t.open||0);TX.forEach(t=>{if(t.dir==='in'||t.dir==='out')SM[t.code]=(SM[t.code]||0)+(t.dir==='in'?t.qty:-t.qty)});Object.keys(SM).forEach(k=>SM[k]=Math.round(SM[k]));return SM}
+const left=code=>stockMap()[code]||0;
+const inCart=code=>CART.filter(c=>c.code===code).reduce((s,c)=>s+c.qty,0);
+const avail=code=>left(code)-inCart(code);
+const toolOf=code=>TOOLS.find(t=>t.code===code);
+const locOf=t=>[t.rack,t.lock,t.row].filter(x=>x&&x!=='-').join('-');
+// ---------- เชื่อมต่อ Google Sheet ----------
+const cfg=()=>({url:LS('ct_url')||CFG.url,key:LS('ct_key')!=null?LS('ct_key'):CFG.key});
+let SRV=[],PEND=[];
+try{PEND=JSON.parse(LS('ct_pend')||'[]')}catch(e){}
+const ensureItems=()=>{TX.forEach(t=>{if(t.code&&!toolOf(t.code))TOOLS.push({code:t.code,name:t.name,model:t.model,size:t.size,type:'',rack:'',lock:'',row:'',box:'',min:0,max:0,open:0,sup:'',note:'(ไม่อยู่ในข้อมูลหลัก)'})})};
+const rebuild=()=>{const ids=new Set(SRV.map(x=>x.id));TX=SRV.concat(PEND.filter(p=>!ids.has(p.id)));SM=null;ensureItems()};
+async function api(body,act){const c=cfg();if(!c.url)throw new Error('ยังไม่ตั้งค่า URL');
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);let r;
+ try{r=await fetch(body?c.url:c.url+(c.url.includes('?')?'&':'?')+'action='+(act||'list')+'&key='+encodeURIComponent(c.key)+'&_='+Date.now(),body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:c.key,pin:(ME&&ME.pin)||'',...body}),signal:ctl.signal}:{signal:ctl.signal,cache:'no-store'})}
+ catch(e){const er=new Error(e.name==='AbortError'?'เซิร์ฟเวอร์ตอบช้า (timeout)':'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (Failed to fetch)');er.net=true;throw er}finally{clearTimeout(to)}
+ let j;try{j=await r.json()}catch(e){const er=new Error('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง (ตรวจการ Deploy / สิทธิ์ “ทุกคน”)');er.net=true;throw er}
+ if(j.error){const er=new Error(j.error);er.stale=!!j.stale;er.denied=!!j.denied;if(er.denied){ME=null;try{sessionStorage.removeItem('ct_me')}catch(x){}updateLocks()}throw er}return j}
+let LASTSIG='',LASTOK='',LASTERR='',FAILS=0,NEXT=0,FULLAT=0,PULLING=false,POLLING=false,MASTER_AT=0;
+function status(){const c=cfg();$('#sync').textContent=!c.url?'⚠ ยังไม่ได้เชื่อม Google Sheet – แตะเพื่อตรวจสอบ':(PEND.length?'⏳ รอส่ง '+PEND.length+' รายการ'+(LASTERR?' · '+LASTERR:'')+' (แตะเพื่อดูรายละเอียด)':(FAILS&&LASTERR?'⚠ '+LASTERR+' (แตะเพื่อดูรายละเอียด)':'● ซิงก์ Google Sheet แล้ว ('+SRV.length+' รายการ) · อัปเดต '+LASTOK))}
+function fillList(){$('#itemList').innerHTML=TOOLS.map(t=>`<option value="${esc(t.code)} | ${esc(t.name)} ${esc(t.model)}">`).join('')}
+function applyMaster(j){if(!j)return;if(typeof j.perm==='boolean'){PERM_ON=j.perm;ROLES_ON=!!j.roles;updateLocks()}
+ if(Array.isArray(j.tools)){TOOLS.length=0;j.tools.forEach(t=>TOOLS.push(t));ensureItems();if(cur)cur=toolOf(cur.code)||null;fillList()}
+ const p=j.people||{};if(p.req&&p.req.length)META.req=p.req;if(p.pay&&p.pay.length)PAYERS.splice(0,PAYERS.length,...p.pay);if(p.sec&&p.sec.length)SECTIONS.splice(0,SECTIONS.length,...p.sec)}
+async function loadMaster(){if(Date.now()-MASTER_AT<120000)return;try{const j=await api(null,'master');MASTER_AT=Date.now();LS('ct_master',JSON.stringify(j));SM=null;applyMaster(j)}catch(e){if(!MASTER_AT){try{applyMaster(JSON.parse(LS('ct_master')))}catch(x){}}}}
+async function pull(full){if(PULLING)return;PULLING=true;
+ try{try{await loadMaster()}catch(e){}
+  if(PEND.length){try{await flush(true);LASTERR=''}catch(e){LASTERR=e.message}}
+  const inc=!full&&SRV.length>0&&Date.now()-FULLAT<180000;
+  let j=await api(null,inc?'list&from='+SRV.length:'list');
+  if(inc){SRV=SRV.concat(j.tx||[]);if(SRV.length+1!==j.n){j=await api();SRV=j.tx||[];FULLAT=Date.now()}}else{SRV=j.tx||[];FULLAT=Date.now()}
+  try{const jo=await api(null,'orders');if(Array.isArray(jo.orders)){ORDERS=jo.orders;LS('ct_ord',JSON.stringify(ORDERS))}}catch(e){}
+  LASTSIG=j.n+'|'+j.t+'|'+(j.o||'0');LASTOK=new Date().toLocaleTimeString('th-TH');FAILS=0;NEXT=0;if(!PEND.length)LASTERR='';rebuild();status();refresh()}
+ catch(e){FAILS++;NEXT=Date.now()+Math.min(60000,4000*Math.pow(2,FAILS));LASTERR=e.message;rebuild();status();refresh()}
+ finally{PULLING=false}}
+async function flush(bg){const b=[...PEND];if(!b.length)return;const ids=new Set(b.map(x=>x.id));if(bg&&PERM_ON&&ROLES_ON&&!ME)throw new Error('ต้องยืนยัน PIN (แตะ 🔒) เพื่อส่งรายการที่ค้าง');try{await api({action:'addmany',txs:b})}catch(e){if(bg&&e.denied&&e.nopin)throw e;if(e.stale||e.denied){PEND=PEND.filter(x=>!ids.has(x.id));LS('ct_pend',JSON.stringify(PEND));rebuild()}throw e}PEND=PEND.filter(x=>!ids.has(x.id));LS('ct_pend',JSON.stringify(PEND))}
+async function poll(){if(document.hidden||!cfg().url||POLLING||PULLING||Date.now()<NEXT)return;POLLING=true;
+ try{if(PEND.length){await pull();return}
+  const j=await api(null,'sig');if(j.n+'|'+j.t+'|'+(j.o||'0')!==LASTSIG)await pull();else{LASTOK=new Date().toLocaleTimeString('th-TH');FAILS=0;LASTERR='';status()}}
+ catch(e){FAILS++;NEXT=Date.now()+Math.min(60000,4000*Math.pow(2,FAILS));LASTERR=e.message;status()}finally{POLLING=false}}
+function showSetup(){if(document.getElementById('setupDlg'))return;const c=cfg();
+ const d=document.createElement('div');d.id='setupDlg';d.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;overflow:auto;padding:16px';
+ d.innerHTML=`<div class="card" style="max-width:440px;margin:0 auto"><div class="big">🔗 เชื่อมต่อ Google Sheet</div>
+ <div class="mut">วาง URL ของ Web app จาก Apps Script (ลงท้ายด้วย <b>/exec</b>) – ทำครั้งเดียวต่อเครื่อง</div>
+ <label>URL (…/exec)</label><input id="su_url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(c.url)}" autocomplete="off">
+ <label>รหัสผ่านร่วม (KEY) – ต้องตรงกับ const KEY ใน Code.gs</label><input id="su_key" value="${esc(c.key)}" autocomplete="off">
+ <div id="su_msg" class="warn" style="margin:8px 0"></div>
+ <button class="p" id="su_ok">บันทึกและเชื่อมต่อ</button><button class="s" id="su_no">ไว้ทีหลัง</button></div>`;
+ document.body.appendChild(d);const q=x=>d.querySelector(x);
+ q('#su_no').onclick=()=>d.remove();
+ q('#su_ok').onclick=async()=>{const u=q('#su_url').value.trim(),k=q('#su_key').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)){q('#su_msg').textContent='URL ไม่ถูกต้อง – ต้องขึ้นต้นด้วย https://script.google.com/ และลงท้าย /exec';return}
+  LS('ct_url',u);LS('ct_key',k);MASTER_AT=0;NEXT=0;q('#su_msg').textContent='กำลังทดสอบ…';
+  try{await api(null,'sig');d.remove();pull(true)}catch(e){q('#su_msg').textContent='✘ '+e.message}}}
+function showDiag(){if(!cfg().url){showSetup();return}const c=cfg(),u=c.url||'',src=LS('ct_url')?'ตั้งค่าในเครื่อง (⚙)':'ค่าจากไฟล์';
+ const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#0008;z-index:9999;overflow:auto;padding:16px';
+ d.innerHTML=`<div class="card" style="max-width:440px;margin:0 auto"><div class="big">🔧 ตรวจสอบการเชื่อมต่อ</div>
+ <div class="row"><span>เวอร์ชันแอป</span><b>${APP_VER}</b></div><div class="row"><span>เซิร์ฟเวอร์</span><b style="font-size:12px">${u?'…'+esc(u.slice(-14)):'-'}</b></div>
+ <div class="row"><span>ที่มาของลิงก์</span><b>${src}</b></div><div class="row"><span>อินเทอร์เน็ต</span><b>${navigator.onLine?'ออนไลน์':'ออฟไลน์'}</b></div>
+ <div class="row"><span>ข้อมูลล่าสุดเมื่อ</span><b>${esc(LASTOK||'-')}</b></div><div class="row"><span>ข้อผิดพลาดล่าสุด</span><b style="font-size:12px;text-align:right">${esc(LASTERR||'-')}</b></div>
+ <div class="row"><span>รอส่ง</span><b>${PEND.length} รายการ</b></div>${PEND.map(t=>`<div class="mut">• ${esc(t.kind)} ${esc(t.code)} ×${t.qty||''}</div>`).join('')}
+ <div id="dg" class="mut" style="margin:8px 0"></div><button class="p" id="dgTest">ทดสอบการเชื่อมต่อ</button><button class="s" id="dgSend">ส่งรายการที่ค้างใหม่ / ดึงข้อมูลล่าสุด</button><button class="s" id="dgReset">ใช้ลิงก์จากไฟล์ (ล้างค่า ⚙ ในเครื่อง)</button><button class="s" id="dgReload">รีเฟรชแอป (โหลดรุ่นล่าสุด)</button><button class="s" id="dgClear">ล้างรายการค้างส่ง</button><button class="s" id="dgClose">ปิด</button></div>`;
+ document.body.appendChild(d);const q=x=>d.querySelector(x);
+ q('#dgTest').onclick=async()=>{q('#dg').textContent='กำลังทดสอบ…';const t0=Date.now();try{const j=await api(null,'sig');q('#dg').textContent='✔ เชื่อมต่อได้ ('+(Date.now()-t0)+' มิลลิวินาที) · บนเซิร์ฟเวอร์ '+(j.n-1)+' รายการ'}catch(e){q('#dg').innerHTML='<span class="warn">✘ '+esc(e.message)+'</span>'}};
+ q('#dgSend').onclick=async()=>{NEXT=0;MASTER_AT=0;q('#dg').textContent='กำลังดำเนินการ…';PULLING=false;await pull(true);q('#dg').textContent=PEND.length?'ยังส่งไม่สำเร็จ: '+(LASTERR||''):'✔ เรียบร้อย ('+SRV.length+' รายการ)'};
+ q('#dgReset').onclick=()=>{LS('ct_url','');LS('ct_key','');NEXT=0;pull(true);q('#dg').textContent='ล้างค่าในเครื่องแล้ว ใช้ลิงก์จากไฟล์'};
+ q('#dgReload').onclick=()=>{location.href=location.pathname+'?v='+Date.now()};
+ q('#dgClear').onclick=()=>{if(PEND.length&&confirm('ลบรายการที่ค้างส่งทั้งหมด '+PEND.length+' รายการ? (จะไม่ถูกบันทึกลง Sheet)')){PEND=[];LS('ct_pend','[]');rebuild();status();refresh();d.remove()}};
+ q('#dgClose').onclick=()=>d.remove()}
+async function initStore(){store={addMany:async arr=>{arr.forEach(t=>PEND.push(t));LS('ct_pend',JSON.stringify(PEND));rebuild();try{await flush();SRV=SRV.concat(arr);rebuild()}catch(e){if(e.stale||e.denied){status();pull();throw e}}status();pull()},
+  add:async t=>store.addMany([t]),
+  del:async id=>{PEND=PEND.filter(x=>x.id!==id);LS('ct_pend',JSON.stringify(PEND));SRV=SRV.filter(x=>x.id!==id);rebuild();try{await api({action:'del',id})}catch(e){alert('ลบบน Google Sheet ไม่สำเร็จ: '+e.message);pull(true)}}};
+ await pull();setInterval(poll,10000);window.addEventListener('online',()=>{NEXT=0;pull()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})}
+function refresh(){fillNames();renderStock();renderLog();renderOrders();updateAlert();if(cur&&!document.activeElement.closest('#form'))renderForm();if(CART.length&&!document.activeElement.closest('#cart'))renderCart()}
+$('#cfgBtn').onclick=()=>showSetup();
+// ---------- สแกน ----------
+function findTools(txt){const m=/\d{6}-\d{6}/.exec(String(txt));if(!m)return[];const t=toolOf(m[0]);return t?[t]:[]}
+function gotCode(txt){const c=findTools(txt);if(!c.length){$('#scanMsg').textContent='ไม่พบ Tool จากรหัสนี้: '+String(txt).slice(0,60);return}
+ stopCam();$('#scanMsg').textContent='';choose(c[0].code)}
+function choose(code){pull();cur=toolOf(code);dir='out';$('#pick').innerHTML='';renderForm();$('#form').scrollIntoView({behavior:'smooth'})}
+function engineMsg(){if(window.BarcodeDetector||window.jsQR)return'';return window.QRSTATE==='fail'?'⚠ เบราว์เซอร์นี้อ่าน QR สดไม่ได้ – เปิดลิงก์ด้วย Chrome/Safari หรือกด “เลือกไฟล์” ถ่ายรูป QR / ค้นหาด้วยมือ':'กำลังโหลดตัวอ่าน QR… รอสักครู่'}
+const INAPP=/Line\/|FBAN|FBAV|Instagram|MicroMessenger|TikTok/i.test(navigator.userAgent);
+async function startCam(){{const em=engineMsg();if(em)$('#scanMsg').textContent=em}try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});const v=$('#vid');v.srcObject=stream;await v.play();$('#camBox').hidden=false;$('#startCam').hidden=true;tick()}catch(e){const n=e.name||'error';$('#scanMsg').textContent=(n==='NotAllowedError'?'ยังไม่ได้อนุญาตกล้อง – แตะไอคอนกุญแจ/ตั้งค่าไซต์ในแถบที่อยู่ แล้วเลือก “อนุญาต” กล้อง':n==='NotFoundError'?'ไม่พบกล้องในเครื่องนี้':'เปิดกล้องในหน้านี้ไม่ได้ ('+n+')')+(INAPP?' · คุณเปิดผ่านแอปแชท (LINE/Facebook) ให้กด ⋮ แล้ว “เปิดด้วย Chrome/Safari”':'')+' · หรือใช้ “เลือกไฟล์” ถ่ายรูป QR แทน'}}
+function stopCam(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('#camBox').hidden=true;$('#startCam').hidden=false}
+async function decode(c){try{if(window.BarcodeDetector){const r=await new BarcodeDetector({formats:['qr_code']}).detect(c);if(r&&r[0])return r[0].rawValue}}catch(e){}
+ try{if(window.jsQR){const x=c.getContext('2d');const d=x.getImageData(0,0,c.width,c.height);const r=jsQR(d.data,c.width,c.height);if(r&&r.data)return r.data}}catch(e){}return null}
+async function tick(){if(stream){const em=engineMsg();if(em)$('#scanMsg').textContent=em;else if(/^(⚠|กำลังโหลด)/.test($('#scanMsg').textContent))$('#scanMsg').textContent=''}const v=$('#vid');if(!stream)return;if(v.readyState>=2&&v.videoWidth){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0);const r=await decode(c);if(r){gotCode(r);return}}if(stream)raf=requestAnimationFrame(tick)}
+$('#qrFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=async()=>{const c=document.createElement('canvas');const s=Math.min(1,1600/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);const r=await decode(c);r?gotCode(r):$('#scanMsg').textContent='อ่าน QR จากรูปไม่ได้ ลองถ่ายใหม่ให้ชัดขึ้น'+(window.BarcodeDetector||window.jsQR?'':' (เครื่องนี้ไม่มีตัวอ่าน QR – ใช้ค้นหา/แท็บสต็อกแทน)')};img.src=URL.createObjectURL(f);e.target.value=''};
+$('#startCam').onclick=startCam;$('#stopCam').onclick=stopCam;
+fillList();
+$('#q').onchange=e=>{const v=e.target.value.trim();if(!v)return;const lv=v.toLowerCase();
+ const ex=TOOLS.find(t=>v===t.code+' | '+t.name+' '+t.model);
+ const m=ex?[ex]:TOOLS.filter(t=>lv.split(/\s+/).every(p=>(t.code+' '+t.name+' '+t.model+' '+t.size).toLowerCase().includes(p)));
+ if(m.length===1){choose(m[0].code);e.target.value=''}
+ else if(m.length>1){$('#pick').innerHTML='<div class="mut">พบ '+m.length+' รายการ เลือก:</div>'+m.slice(0,8).map(t=>`<button class="s" data-pick="${esc(t.code)}">${esc(t.code)} – ${esc(t.name)} ${esc(t.model)}</button>`).join('')}
+ else $('#pick').innerHTML='<div class="mut">ไม่พบ Tool ที่ค้นหา</div>'};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){choose(b.dataset.pick);show('scan')}});
+// ---------- ฟอร์ม ----------
+function fillNames(){const n=[...new Set(TX.flatMap(t=>[t.requester,t.payer,t.receiver]).filter(Boolean).concat(PAYERS,META.req))];const e=$('#nl');if(e)e.innerHTML=n.map(x=>`<option value="${esc(x)}">`).join('')}
+function renderForm(){const t=cur,L=avail(t.code);
+ const keep={};['date','qty','receiver','payer','requester','note','mold'].forEach(k=>{const e=$('#f_'+k);if(e)keep[k]=e.value});
+ const low=isLow(t);
+ const info=`<div class="card"><div class="mut">${esc(t.code)}${t.type?' · '+esc(t.type):''}</div><div class="big">${esc(t.name)}</div>
+ <div class="mut">รุ่น ${esc(t.model)||'-'} · ขนาด ${esc(t.size)||'-'}</div>
+ <div class="mut">ที่เก็บ: ชั้น ${esc(t.rack)||'-'} / ช่อง ${esc(t.lock)||'-'} / แถว ${esc(t.row)||'-'}${t.note?' · '+esc(t.note):''}</div>
+ <div style="margin-top:8px">คงเหลือ: <b class="${low?'warn':''}">${L}</b> ชิ้น · Min ${t.min}${low?' <span class="tag">ถึงจุดสั่งซื้อ</span>':''}${inCart(t.code)?' <span class="tag">หักใบเบิกแล้ว</span>':''}</div>${ordInfo(t.code)}<div class="g2"><button class="s" data-os="${esc(t.code)}">🛒 สั่งซื้อ${needLock('order')?' 🔒':''}</button><button class="s" data-mm="${esc(t.code)}">⚙ แก้ Min / Max${needLock('tool')?' 🔒':''}</button></div></div>`;
+ const seg=`<div class="seg"><button class="out ${dir==='out'?'on':''}" data-d="out">⬆ เบิกออก${needLock('out')?' 🔒':''}</button><button class="in ${dir==='in'?'on':''}" data-d="in">⬇ รับเข้า${needLock('in')?' 🔒':''}</button><button class="adj ${dir==='adj'?'on':''}" data-d="adj">⚖ ปรับยอด${needLock('adj')?' 🔒':''}</button></div>`;
+ const qtyF=`<label>จำนวน (ชิ้น)</label><input type="number" inputmode="numeric" step="1" min="1" id="f_qty" placeholder="0">`;
+ let body;
+ if(dir==='out')body=`${qtyF}<label>แม่พิมพ์</label><input id="f_mold" autocomplete="off">
+  <div class="mut" style="margin-top:6px">เบิกหลายชนิด: กด “เพิ่มลงใบเบิก” แล้วสแกนชนิดต่อไป จากนั้นกรอกผู้เบิก/ผู้จ่ายครั้งเดียวที่ใบเบิก</div>
+  <div id="err" class="warn" style="margin:8px 0"></div><button class="p" id="add2cart">➕ เพิ่มลงใบเบิก</button><button class="s" id="cancel">ยกเลิก</button>`;
+ else if(dir==='adj')body=`<div class="mut">นับของจริงแล้วใส่จำนวนที่นับได้ ระบบจะปรับยอดให้ตรงกับที่นับ (บันทึกเป็นรายการ “ปรับยอด”)</div>
+  <label>จำนวนที่นับได้จริง (ชิ้น)</label><input type="number" inputmode="numeric" step="1" min="0" id="f_qty" placeholder="0"><div id="adjinfo" class="mut" style="margin-top:6px"></div>
+  <label>ผู้ตรวจนับ</label><input id="f_requester" list="nl" autocomplete="off"><label>เหตุผล / หมายเหตุ</label><input id="f_note" placeholder="เช่น นับสต็อกประจำเดือน">
+  <div id="err" class="warn" style="margin:8px 0"></div><button class="p" id="saveAdj">บันทึกปรับยอด</button><button class="s" id="cancel">ยกเลิก</button>`;
+ else body=`<label>วันที่รับเข้า</label><input type="date" id="f_date" value="${keep.date||today()}">
+  ${qtyF}<label>ผู้รับเข้า</label><input id="f_receiver" list="nl" autocomplete="off">
+  <label>ผู้ส่งมอบ / Supplier (ถ้ามี)</label><input id="f_payer" list="nl" autocomplete="off" value="${esc(t.sup)}">
+  <label>หมายเหตุ</label><input id="f_note"><div id="err" class="warn" style="margin:8px 0"></div><button class="p" id="save">บันทึกรับเข้า</button><button class="s" id="cancel">ยกเลิก</button>`;
+ $('#form').innerHTML=info+`<div class="card">${seg}${body}</div>`;
+ ['date','qty','receiver','payer','requester','note','mold'].forEach(k=>{const e=$('#f_'+k);if(e&&keep[k]!=null&&keep[k]!=='')e.value=keep[k]});
+ if($('#saveAdj')){const up=()=>{const a=parseFloat($('#f_qty').value),s=left(t.code);if(!(a>=0)){$('#adjinfo').textContent='ในระบบ '+s;return}const d=Math.round(a-s);$('#adjinfo').innerHTML='ในระบบ '+s+' → นับได้ '+a+' : '+(d===0?'ตรงกัน ไม่ต้องปรับ':'<b>'+(d>0?'เพิ่ม +':'ลด −')+Math.abs(d)+'</b>')};$('#f_qty').oninput=up;up();$('#saveAdj').onclick=saveAdj}
+ $('#cancel').onclick=()=>{cur=null;$('#form').innerHTML=''};if($('#save'))$('#save').onclick=saveIn;if($('#add2cart'))$('#add2cart').onclick=addToCart;
+ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const d=b.dataset.d;if(d==='adj'&&!await needPerm('adj'))return;dir=d;renderForm()})}
+function addToCart(){const t=cur,v=k=>($('#f_'+k)?.value||'').trim(),err=m=>{$('#err').textContent=m};const qty=Math.round(parseFloat(v('qty')));
+ if(!(qty>0))return err('กรุณาใส่จำนวนเป็นตัวเลขมากกว่า 0');
+ const a=avail(t.code);if(qty>a)return err('สต็อกไม่พอ: ต้องการ '+qty+' คงเหลือ '+a);
+ CART.push({code:t.code,name:t.name,model:t.model,size:t.size,qty,mold:v('mold')});
+ cur=null;$('#form').innerHTML='';$('#scanMsg').textContent='เพิ่ม '+t.code+' ×'+qty+' ลงใบเบิกแล้ว – สแกนชนิดต่อไป หรือกด “บันทึกใบเบิก”';renderCart();$('#cart').scrollIntoView({behavior:'smooth'})}
+function renderCart(){const c=$('#cart');if(!CART.length){c.innerHTML='';return}
+ c.innerHTML=`<div class="card"><div class="big">🧾 ใบเบิก (${CART.length} รายการ)</div>`+CART.map((x,i)=>`<div class="row"><span>${esc(x.code)} · ${esc(x.name)}<br><span class="mut">${esc(x.model)}${x.mold?' · แม่พิมพ์ '+esc(x.mold):''}</span></span><span><b>${x.qty}</b> ชิ้น <button class="s" data-rm="${i}" style="width:auto;padding:2px 10px;margin:0">✕</button></span></div>`).join('')+
+ `<label>วันที่เบิก</label><input type="date" id="c_date" value="${HDR.date||today()}"><label>ชื่อผู้เบิก</label><input id="c_requester" list="nl" autocomplete="off" value="${esc(HDR.requester)}"><label>ชื่อผู้จ่าย</label><input id="c_payer" list="nl" autocomplete="off" value="${esc(HDR.payer)}"><label>หน่วยงาน</label><select id="c_section"><option value="">— เลือก —</option>${SECTIONS.map(x=>`<option${x===HDR.section?' selected':''}>${esc(x)}</option>`).join('')}</select><label>หมายเหตุ</label><input id="c_note" value="${esc(HDR.note)}"><div id="c_err" class="warn" style="margin:8px 0"></div><button class="p" id="c_save">✔ บันทึกใบเบิก (${CART.length} รายการ) และตัดสต็อก</button><button class="s" id="c_clear">ล้างใบเบิก</button></div>`;
+ ['date','requester','payer','section','note'].forEach(k=>{$('#c_'+k).oninput=e=>{HDR[k]=e.target.value};$('#c_'+k).onchange=e=>{HDR[k]=e.target.value}});
+ $('#c_save').onclick=saveCart;$('#c_clear').onclick=()=>{if(confirm('ล้างใบเบิกทั้งหมด?')){CART=[];renderCart();if(cur)renderForm()}}}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(r){CART.splice(+r.dataset.rm,1);renderCart();if(cur)renderForm()}});
+async function saveCart(){const v=k=>($('#c_'+k).value||'').trim(),err=m=>{$('#c_err').textContent=m};
+ const date=v('date');if(!date)return err('กรุณาเลือกวันที่');if(!v('requester'))return err('กรุณาใส่ชื่อผู้เบิก');if(!v('payer'))return err('กรุณาใส่ชื่อผู้จ่าย');
+ const used={};for(const c of CART){used[c.code]=(used[c.code]||0)+c.qty;if(used[c.code]>left(c.code))return err('สต็อกไม่พอ: '+c.code+' (คงเหลือ '+left(c.code)+')')}
+ if(!await needPerm('out'))return err('ต้องยืนยัน PIN ผู้มีสิทธิ์เบิกก่อนบันทึก');
+ const bf={};CART.forEach(c=>bf[c.code]=left(c.code));
+ const now=Date.now(),txs=CART.map((c,i)=>({id:newId(i),ts:new Date(now+i).toISOString(),date,kind:'เบิกออก',dir:'out',code:c.code,name:c.name,model:c.model,size:c.size,qty:c.qty,mold:c.mold,requester:v('requester'),payer:v('payer'),receiver:'',approver:'',section:v('section'),note:v('note'),key:c.code}));
+ $('#c_save').disabled=true;
+ try{await store.addMany(txs);const lines=CART.map(c=>({c,left:left(c.code)}));CART=[];HDR.note='';renderCart();
+  $('#form').innerHTML=crossHtml(bf)+`<div class="card"><b class="out-c">✔ บันทึกใบเบิก ${txs.length} รายการ · ตัดสต็อกแล้ว</b><div class="mut">${esc(date)} · ผู้เบิก ${esc(txs[0].requester)} · ผู้จ่าย ${esc(txs[0].payer)}${txs[0].section?' · '+esc(txs[0].section):''}</div>`+lines.map(l=>`<div class="row"><span>${esc(l.c.code)} ${esc(l.c.name)}<br><span class="mut">${esc(l.c.model)}</span></span><span class="out-c">−${l.c.qty} ชิ้น<br><span class="mut">คงเหลือ ${l.left}</span></span></div>`).join('')+`</div>`;
+  $('#scanMsg').textContent='';refresh()}catch(e){$('#c_save').disabled=false;err('บันทึกไม่สำเร็จ: '+(e.message||'error'))}}
+async function saveAdj(){const t=cur,v=k=>($('#f_'+k)?.value||'').trim(),err=m=>{$('#err').textContent=m};
+ const a=Math.round(parseFloat(v('qty')));if(!(a>=0))return err('กรุณาใส่จำนวนที่นับได้ (0 หรือมากกว่า)');if(!v('requester'))return err('กรุณาใส่ชื่อผู้ตรวจนับ');
+ const sys=left(t.code),d=a-sys;if(d===0)return err('จำนวนตรงกับในระบบแล้ว ไม่ต้องปรับ');if(!await needPerm('adj'))return err('ต้องยืนยัน PIN ผู้ดูแลก่อนปรับยอด');
+ const bf={[t.code]:sys};
+ const x={id:newId(),ts:new Date().toISOString(),date:today(),kind:'ปรับยอด',dir:d>0?'in':'out',code:t.code,name:t.name,model:t.model,size:t.size,qty:Math.abs(d),mold:'',requester:v('requester'),payer:'',receiver:'',approver:ME?ME.name:'',section:'',note:'ปรับยอด '+sys+' → '+a+(v('note')?' · '+v('note'):''),key:t.code};
+ $('#saveAdj').disabled=true;try{await store.add(x);cur=null;$('#form').innerHTML=crossHtml(bf)+`<div class="card"><b class="in-c">✔ ปรับยอดแล้ว</b><div>${esc(x.name)}</div><div class="mut">${sys} → ${a} ชิ้น (${d>0?'+':'−'}${Math.abs(d)})</div></div>`;refresh()}catch(e){$('#saveAdj').disabled=false;err('บันทึกไม่สำเร็จ: '+(e.message||'error'))}}
+async function saveIn(){const t=cur,v=k=>($('#f_'+k)?.value||'').trim(),err=m=>{$('#err').textContent=m};
+ const qty=Math.round(parseFloat(v('qty'))),date=v('date');if(!date)return err('กรุณาเลือกวันที่');if(!(qty>0))return err('กรุณาใส่จำนวนเป็นตัวเลขมากกว่า 0');if(!v('receiver'))return err('กรุณาใส่ชื่อผู้รับเข้า');if(!await needPerm('in'))return err('ต้องยืนยัน PIN ผู้จ่าย/ผู้ดูแลก่อนบันทึกรับเข้า');
+ const x={id:newId(),ts:new Date().toISOString(),date,kind:'รับเข้า',dir:'in',code:t.code,name:t.name,model:t.model,size:t.size,qty,mold:'',requester:'',payer:v('payer'),receiver:v('receiver'),approver:'',section:'',note:v('note'),key:t.code};
+ $('#save').disabled=true;try{await store.add(x);cur=null;$('#form').innerHTML=`<div class="card"><b class="in-c">✔ บันทึกรับเข้าแล้ว · เพิ่มสต็อกแล้ว</b><div>${esc(x.name)} · +${qty} ชิ้น</div><div class="mut">คงเหลือรวม ${left(x.code)} ชิ้น</div></div>`;refresh()}catch(e){$('#save').disabled=false;err('บันทึกไม่สำเร็จ: '+(e.message||'error'))}}
+// ---------- สต็อก / ประวัติ ----------
+function renderStock(){const g=$('#sg');if(!g.options.length)g.innerHTML='<option value="">ทุกประเภท</option><option value="__low">ต้องสั่งซื้อ (≤ Min)</option><option value="__ord">กำลังสั่งซื้อ</option>'+TYPES.map(x=>`<option>${esc(x)}</option>`).join('');
+ const q=$('#sq').value.toLowerCase();
+ const L=TOOLS.filter(t=>(!g.value||(g.value==='__low'?isLow(t):g.value==='__ord'?onOrder(t.code)>0:t.type===g.value))&&(t.code+' '+t.name+' '+t.model+' '+t.size).toLowerCase().includes(q)).slice().sort((a,b)=>a.code<b.code?-1:1);
+ $('#stockList').innerHTML=L.slice(0,200).map(t=>{const n=left(t.code),low=isLow(t),oo=onOrder(t.code);return `<div class="card" data-pick="${esc(t.code)}" style="cursor:pointer"><div class="row" style="border:0"><b>${esc(t.code)}</b><b class="${low?'warn':''}">${n}</b></div><div>${esc(t.name)} ${esc(t.model)}</div><div class="mut">${esc(t.size)}${locOf(t)?' · ที่เก็บ '+esc(locOf(t)):''} · Min ${t.min}${low?(oo?' · <span class="warn">ถึงจุดสั่งซื้อ</span>':' · <span class="warn">⚠ ต้องสั่งซื้อ</span>'):''}${oo?' · <span class="tag">🚚 กำลังสั่ง '+oo+'</span>':''}</div></div>`}).join('')+(L.length>200?'<div class="mut">แสดง 200 รายการแรก – ค้นหาเพื่อกรอง</div>':'')||'<div class="mut">ไม่พบรายการ</div>'}
+function todaySum(){const d=today(),x=TX.filter(t=>t.date===d);const o=x.filter(t=>t.dir==='out'),i=x.filter(t=>t.dir==='in');return `<div class="card"><b>สรุปวันนี้ (${d})</b><div class="mut">เบิกออก ${o.length} รายการ · รับเข้า ${i.length} รายการ · (สรุปอัตโนมัติลง Google Drive เวลา 17:00)</div></div>`}
+function renderLog(){const q=$('#lq').value.toLowerCase();const L=[...TX].sort((a,b)=>a.ts<b.ts?1:-1).filter(t=>JSON.stringify(t).toLowerCase().includes(q));
+ $('#logList').innerHTML=todaySum()+L.slice(0,150).map(t=>`<div class="card"><div class="row" style="border:0"><b class="${t.dir==='in'?'in-c':'out-c'}">${esc(t.kind)} ${t.dir==='in'?'+':'−'}${t.qty}</b><span class="mut">${esc(t.date)}</span></div><div>${esc(t.code)} · ${esc(t.name)} ${esc(t.model)}</div><div class="mut">${t.requester?'ผู้เบิก '+esc(t.requester):''}${t.payer?' · ผู้จ่าย '+esc(t.payer):''}${t.receiver?' · ผู้รับเข้า '+esc(t.receiver):''}${t.section?' · '+esc(t.section):''}${t.mold?' · แม่พิมพ์ '+esc(t.mold):''}${t.approver?' · ผู้ดำเนินการ '+esc(t.approver):''}${t.note?' · '+esc(t.note):''}</div><button class="s" data-del="${esc(t.id)}" style="width:auto;padding:4px 10px;font-size:13px">ลบ</button></div>`).join('')+(L.length>150?'<div class="mut">แสดง 150 รายการล่าสุด – ค้นหาเพื่อกรอง</div>':'')||'<div class="mut">ยังไม่มีรายการ</div>'}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(b&&await needPerm('del')&&confirm('ลบรายการนี้?')){await store.del(b.dataset.del);TX=TX.filter(x=>x.id!==b.dataset.del);SM=null;refresh()}});
+['sq','sg'].forEach(i=>$('#'+i).oninput=renderStock);$('#lq').oninput=renderLog;
+$('#exp').onclick=()=>{const h=['วันที่','ประเภท','รหัส Tool','ชื่อ Tool','รุ่น','ขนาด','จำนวน','แม่พิมพ์','ผู้เบิก','ผู้จ่าย','ผู้รับเข้า','หน่วยงาน','ผู้ดำเนินการ','หมายเหตุ','เวลาบันทึก'];
+ const rows=[...TX].sort((a,b)=>a.ts<b.ts?-1:1).map(t=>[t.date,t.kind,t.code,t.name,t.model,t.size,t.qty,t.mold,t.requester,t.payer,t.receiver,t.section,t.approver,t.note,t.ts]);
+ const csv='\ufeff'+[h,...rows].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));l.download='cutting_tool_log_'+today()+'.csv';document.body.appendChild(l);l.click();l.remove()};
+function show(v){['scan','order','add','stock','log'].forEach(x=>{$('#v-'+x).hidden=x!==v});document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if(v!=='scan')stopCam();scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=async()=>{if(b.dataset.v==='add'&&!await needPerm('tool'))return;show(b.dataset.v)});
+$('#lockBtn').onclick=async()=>{if(ME){ME=null;try{sessionStorage.removeItem('ct_me')}catch(x){}updateLocks();if(cur)renderForm()}else{const pin=await askPin('เข้าสู่ระบบ');if(!pin)return;try{const j=await api({action:'auth',pin});ME={name:j.name,role:j.role||'',perms:j.perms,pin,at:Date.now()};try{sessionStorage.setItem('ct_me',JSON.stringify(ME))}catch(x){}updateLocks();if(cur)renderForm();NEXT=0;pull()}catch(e){alert(e.message)}}};updateLocks();
+// ---------- แจ้งเตือนจุดสั่งซื้อ / ใบสั่งซื้อ ----------
+let ORDERS=[];try{ORDERS=JSON.parse(LS('ct_ord')||'[]')}catch(e){}
+const OPEN_ST=['สั่งแล้ว','รับบางส่วน'];
+const openOrders=()=>ORDERS.filter(o=>OPEN_ST.includes(o.status));
+const onOrder=code=>openOrders().filter(o=>o.code===code).reduce((s,o)=>s+Math.max(0,o.qty-o.got),0);
+const isLow=t=>t.min>0&&left(t.code)<=t.min;
+const overdue=o=>!!o.eta&&o.eta<today()&&OPEN_ST.includes(o.status);
+function ordInfo(code){const os=openOrders().filter(o=>o.code===code);if(!os.length)return'';return `<div class="mut" style="margin-top:6px">🚚 กำลังสั่งซื้อ: ค้างรับ <b>${onOrder(code)}</b> ชิ้น${os.map(o=>o.eta?' · กำหนดส่ง '+esc(o.eta)+(overdue(o)?' (เลยกำหนด)':''):'').join('')}</div>`}
+function updateAlert(){const need=TOOLS.filter(t=>isLow(t)&&!onOrder(t.code)).length,op=openOrders().length,od=openOrders().filter(overdue).length;
+ const a=$('#alertBar');a.hidden=!(need||op);
+ a.innerHTML=(need?`⚠ ถึงจุดสั่งซื้อ <b>${need}</b> รายการ`:'')+(need&&op?' · ':'')+(op?`🚚 กำลังสั่งซื้อ <b>${op}</b> รายการ`:'')+(od?` · <b class="warn">เลยกำหนด ${od}</b>`:'')+' <span class="mut">(แตะเพื่อดู)</span>';
+ const nb=$('#nb');nb.hidden=!(need+od);nb.textContent=need+od}
+function crossHtml(bf){const hit=Object.keys(bf).map(toolOf).filter(t=>t&&t.min>0&&bf[t.code]>t.min&&left(t.code)<=t.min);
+ if(!hit.length)return'';if(navigator.vibrate)navigator.vibrate([200,100,200]);
+ return hit.map(t=>`<div class="card" style="border-color:var(--warn)"><b class="warn">⚠ ถึงจุดสั่งซื้อแล้ว</b><div>${esc(t.code)} · ${esc(t.name)} ${esc(t.model)}</div><div class="mut">คงเหลือ <b>${left(t.code)}</b> (Min ${t.min}${t.max?' · Max '+t.max:''})${onOrder(t.code)?' · กำลังสั่งอยู่ ค้างรับ '+onOrder(t.code):''}</div><button class="p" data-os="${esc(t.code)}" style="margin-top:8px">🛒 ${onOrder(t.code)?'ดู/สร้างใบสั่งซื้อ':'สร้างใบสั่งซื้อ'}</button></div>`).join('')}
+function ordCard(o,closed){const rem=Math.max(0,o.qty-o.got);
+ return `<div class="card"><div class="row" style="border:0"><b>${esc(o.code)}</b><span class="tag">${esc(o.status)}</span></div><div>${esc(o.name)} ${esc(o.model)}</div>
+ <div class="mut">สั่ง ${o.qty} · รับแล้ว ${o.got}${closed?'':' · <b>ค้างรับ '+rem+'</b>'}${o.sup?' · '+esc(o.sup):''}${o.po?' · PO '+esc(o.po):''}${o.eta?' · กำหนดส่ง '+esc(o.eta):''}${overdue(o)?' <b class="warn">เลยกำหนด</b>':''}${o.note?' · '+esc(o.note):''}</div>
+ <div class="g2" style="margin-top:8px">${closed?'':`<button class="p" data-orecv="${esc(o.id)}">📥 รับของ${needLock('in')?' 🔒':''}</button>`}<button class="s" style="margin-top:0" data-oedit="${esc(o.id)}">✎ แก้ไข${needLock('order')?' 🔒':''}</button></div></div>`}
+function renderOrders(){const need=TOOLS.filter(t=>isLow(t)&&!onOrder(t.code)).sort((a,b)=>a.code<b.code?-1:1),op=openOrders().slice().sort((a,b)=>(a.eta||'9')<(b.eta||'9')?-1:1),done=ORDERS.filter(o=>!OPEN_ST.includes(o.status)).slice(-15).reverse();
+ $('#ordList').innerHTML=
+ `<div class="card"><b>⚠ ถึงจุดสั่งซื้อ – ยังไม่ได้สั่ง (${need.length})</b>`+(need.length?need.map(t=>`<div class="row"><span>${esc(t.code)} · ${esc(t.name)}<br><span class="mut">${esc(t.model)} · เหลือ <b class="warn">${left(t.code)}</b> / Min ${t.min}${t.max?' / Max '+t.max:''}</span></span><button class="s" data-os="${esc(t.code)}" style="width:auto;margin:0;padding:6px 12px">🛒 สั่ง</button></div>`).join(''):'<div class="mut">ไม่มีรายการ</div>')+`</div>`+
+ `<div class="card"><b>🚚 กำลังสั่งซื้อ / รอรับของ (${op.length})</b>${op.length?'':'<div class="mut">ไม่มีรายการ</div>'}</div>`+op.map(o=>ordCard(o,false)).join('')+
+ (done.length?`<div class="card"><b>ปิดแล้ว (ล่าสุด ${done.length})</b></div>`+done.map(o=>ordCard(o,true)).join(''):'')}
+let OF=null;
+function openOrdForm(f){OF=f;renderOrdForm();show('order');$('#ordForm').scrollIntoView({behavior:'smooth'})}
+function renderOrdForm(){const box=$('#ordForm');if(!OF){box.innerHTML='';return}
+ const o=OF.id?ORDERS.find(x=>x.id===OF.id):null,code=o?o.code:OF.code,t=toolOf(code)||{name:o?o.name:'',model:o?o.model:'',min:0,max:0,sup:''},L=left(code);
+ const head=`<div class="card"><div class="mut">${esc(code)}</div><div class="big">${esc(t.name)} ${esc(t.model)}</div><div class="mut">คงเหลือ ${L} · Min ${t.min} · Max ${t.max}${onOrder(code)?' · กำลังสั่ง ค้างรับ '+onOrder(code):''}</div></div>`;
+ let title,btn,body;
+ if(OF.mode==='new'){title='🛒 สร้างใบสั่งซื้อ';btn='บันทึกใบสั่งซื้อ';const sug=t.max>L?t.max-L:Math.max(1,t.min*2-L);
+  body=`<label>จำนวนที่สั่ง (ชิ้น)</label><input id="o_qty" type="number" inputmode="numeric" min="1" value="${sug}"><label>Supplier</label><input id="o_sup" value="${esc(t.sup)}"><label>เลขที่ PO (ถ้ามี)</label><input id="o_po"><label>กำหนดส่ง (ถ้ามี)</label><input id="o_eta" type="date"><label>หมายเหตุ</label><input id="o_note">`}
+ else if(OF.mode==='edit'){title='✎ แก้ไขใบสั่งซื้อ';btn='บันทึกการแก้ไข';
+  body=`<div class="mut">รับแล้ว ${o.got} ชิ้น · สถานะ ${esc(o.status)}</div><label>จำนวนที่สั่ง (ชิ้น)</label><input id="o_qty" type="number" inputmode="numeric" min="1" value="${o.qty}"><label>Supplier</label><input id="o_sup" value="${esc(o.sup)}"><label>เลขที่ PO</label><input id="o_po" value="${esc(o.po)}"><label>กำหนดส่ง</label><input id="o_eta" type="date" value="${esc(o.eta)}"><label>หมายเหตุ</label><input id="o_note" value="${esc(o.note)}"><label>สถานะ</label><select id="o_status"><option value="สั่งแล้ว"${o.status!=='ยกเลิก'?' selected':''}>ใช้งาน (สถานะตามยอดที่รับ)</option><option value="ยกเลิก"${o.status==='ยกเลิก'?' selected':''}>ยกเลิกใบสั่งซื้อ</option></select>`}
+ else{title='📥 รับของตามใบสั่งซื้อ';btn='บันทึกรับเข้า';const rem=Math.max(0,o.qty-o.got);
+  body=`<div class="mut">สั่ง ${o.qty} · รับแล้ว ${o.got} · ค้างรับ ${rem}${o.po?' · PO '+esc(o.po):''}</div><label>จำนวนที่รับครั้งนี้ (ชิ้น)</label><input id="o_qty" type="number" inputmode="numeric" min="1" value="${rem||''}"><label>วันที่รับ</label><input id="o_date" type="date" value="${today()}"><label>ผู้รับเข้า</label><input id="o_rcv" list="nl" autocomplete="off"><label>หมายเหตุ</label><input id="o_note">`}
+ box.innerHTML=head+`<div class="card"><div class="big">${title}</div>${body}<div id="o_err" class="warn" style="margin:8px 0"></div><button class="p" id="o_save">${btn}</button><button class="s" id="o_cancel">ยกเลิก</button></div>`;
+ $('#o_cancel').onclick=()=>{OF=null;renderOrdForm()};$('#o_save').onclick=saveOrd}
+async function saveOrd(){const v=k=>($('#o_'+k)?.value||'').trim(),err=m=>{$('#o_err').textContent=m};
+ const q=Math.round(parseFloat(v('qty')));if(!(q>0))return err('กรุณาใส่จำนวนเป็นตัวเลขมากกว่า 0');
+ let body,perm='order',msg='';
+ if(OF.mode==='new'){body={action:'ordadd',order:{code:OF.code,qty:q,sup:v('sup'),po:v('po'),eta:v('eta'),note:v('note')}};msg='สร้างใบสั่งซื้อแล้ว'}
+ else if(OF.mode==='edit'){const o=ORDERS.find(x=>x.id===OF.id);if(q<o.got)return err('จำนวนที่สั่งต้องไม่น้อยกว่าที่รับแล้ว ('+o.got+')');body={action:'ordedit',id:OF.id,fields:{qty:q,sup:v('sup'),po:v('po'),eta:v('eta'),note:v('note'),status:v('status')}};msg='แก้ไขใบสั่งซื้อแล้ว'}
+ else{if(!v('rcv'))return err('กรุณาใส่ชื่อผู้รับเข้า');perm='in';body={action:'ordrecv',id:OF.id,recv:{qty:q,date:v('date'),receiver:v('rcv'),note:v('note')}};msg='รับของเข้าสต็อกแล้ว +'+q+' ชิ้น'}
+ if(!await needPerm(perm))return err('ต้องยืนยัน PIN ผู้มีสิทธิ์ก่อนบันทึก');
+ $('#o_save').disabled=true;err('กำลังบันทึก…');
+ try{const j=await api(body);const code=OF.code||(ORDERS.find(x=>x.id===OF.id)||{}).code;OF=null;MASTER_AT=0;PULLING=false;await pull(true);
+  $('#ordForm').innerHTML=`<div class="card"><b class="in-c">✔ ${msg}</b>${j.left!=null?`<div class="mut">คงเหลือรวม ${j.left} ชิ้น</div>`:''}</div>`}
+ catch(e){err('บันทึกไม่สำเร็จ: '+e.message);$('#o_save').disabled=false}}
+async function editMinMax(code){if(!await needPerm('tool'))return;const t=toolOf(code);if(!t)return;
+ const mn=prompt('Min (จุดสั่งซื้อ) ของ '+code+' '+t.name,t.min);if(mn===null)return;const mx=prompt('Max (จำนวนสูงสุดที่ควรมี)',t.max);if(mx===null)return;
+ if(!(Number(mn)>=0)||!(Number(mx)>=0)){alert('Min / Max ต้องเป็นตัวเลข ≥ 0');return}
+ try{await api({action:'tooledit',tool:{code,min:Math.round(Number(mn)),max:Math.round(Number(mx))}});t.min=Math.round(Number(mn));t.max=Math.round(Number(mx));MASTER_AT=0;pull(true);if(cur)renderForm();refresh()}catch(e){alert('บันทึกไม่สำเร็จ: '+e.message)}}
+document.addEventListener('click',e=>{let b;
+ if(b=e.target.closest('[data-os]')){openOrdForm({mode:'new',code:b.dataset.os})}
+ else if(b=e.target.closest('[data-orecv]')){openOrdForm({mode:'recv',id:b.dataset.orecv})}
+ else if(b=e.target.closest('[data-oedit]')){openOrdForm({mode:'edit',id:b.dataset.oedit})}
+ else if(b=e.target.closest('[data-mm]')){editMinMax(b.dataset.mm)}
+ else if(b=e.target.closest('[data-opick]')){$('#opick').innerHTML='';$('#oq').value='';openOrdForm({mode:'new',code:b.dataset.opick})}});
+$('#oq').onchange=e=>{const v=e.target.value.trim();if(!v)return;const lv=v.toLowerCase();
+ const ex=TOOLS.find(t=>v===t.code+' | '+t.name+' '+t.model);
+ const m=ex?[ex]:TOOLS.filter(t=>lv.split(/\s+/).every(p=>(t.code+' '+t.name+' '+t.model+' '+t.size).toLowerCase().includes(p)));
+ if(m.length===1){e.target.value='';openOrdForm({mode:'new',code:m[0].code})}
+ else if(m.length>1)$('#opick').innerHTML='<div class="mut">พบ '+m.length+' รายการ เลือก:</div>'+m.slice(0,8).map(t=>`<button class="s" data-opick="${esc(t.code)}">${esc(t.code)} – ${esc(t.name)} ${esc(t.model)}</button>`).join('');
+ else $('#opick').innerHTML='<div class="mut">ไม่พบ Tool ที่ค้นหา</div>'};
+
+// ---------- เพิ่ม Tool ใหม่ ----------
+$('#a_code').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,12);e.target.value=d.length>6?d.slice(0,6)+'-'+d.slice(6):d};
+$('#a_save').onclick=async()=>{const v=id=>($('#a_'+id).value||'').trim(),err=m=>{$('#a_err').textContent=m};
+ const code=v('code'),name=v('name');
+ if(!CODE_RE.test(code))return err('รหัสต้องเป็นรูปแบบ 000000-000000 (12 หลัก)');if(!name)return err('กรุณาใส่ชื่อ Tool');
+ if(toolOf(code)&&toolOf(code).note!=='(ไม่อยู่ในข้อมูลหลัก)')return err('มีรหัสนี้อยู่แล้ว');
+ $('#a_save').disabled=true;err('กำลังบันทึก…');
+ try{const tool={code,name,model:v('model'),size:v('size'),type:v('type'),rack:v('rack'),lock:v('lock'),row:v('row'),box:'',min:Number(v('min'))||0,max:Number(v('max'))||0,open:Number(v('open'))||0,sup:v('sup'),note:v('note')};
+  const j=await api({action:'addtool',tool});
+  const old=toolOf(code);if(old)Object.assign(old,tool);else TOOLS.push(tool);SM=null;fillList();MASTER_AT=0;
+  $('#a_done').innerHTML=`<div class="card"><b class="in-c">✔ เพิ่ม ${esc(code)} แล้ว</b><div>${esc(name)}</div><div class="mut">QR อยู่ในชีต “QR รอพิมพ์” ป้ายที่ ${j.slot} (รหัสอยู่ใต้ QR)</div>${j.url?`<a href="${esc(j.url)}" target="_blank" rel="noopener"><button class="s" type="button">เปิด Google Sheet (QR รอพิมพ์)</button></a>`:''}</div>`;
+  ['code','name','model','size','rack','lock','row','min','max','open','sup','note'].forEach(k=>$('#a_'+k).value='');err('');renderStock()}
+ catch(e){err('บันทึกไม่สำเร็จ: '+e.message)}finally{$('#a_save').disabled=false}};
+if(INAPP)$('#scanMsg').textContent='⚠ เปิดผ่านแอปแชท (LINE/Facebook) กล้องอาจใช้ไม่ได้ – กด ⋮ แล้ว “เปิดด้วย Chrome/Safari”';
+$('#ver').textContent=APP_VER;$('#sync').style.cursor='pointer';$('#sync').onclick=showDiag;
+try{applyMaster(JSON.parse(LS('ct_master')))}catch(e){}
+$('#alertBar').onclick=()=>show('order');
+initStore();renderStock();renderLog();if(!cfg().url)setTimeout(showSetup,300);
+</script></body></html>
